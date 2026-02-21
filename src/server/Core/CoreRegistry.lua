@@ -1,13 +1,22 @@
 local CoreRegistry = {}
 local systems = {}
 
-function CoreRegistry:Register(systemName, system)
+function CoreRegistry:Register(systemName, systemModule)
     if systems[systemName] then
         warn("System", systemName, "is already registered!")
         return false
     end
-    
-    systems[systemName] = system
+
+    -- If the module has a .new() constructor, instantiate it
+    -- Otherwise store the module table directly (e.g., DataManager uses static methods)
+    local instance
+    if systemModule.new then
+        instance = systemModule.new()
+    else
+        instance = systemModule
+    end
+
+    systems[systemName] = instance
     return true
 end
 
@@ -16,7 +25,7 @@ function CoreRegistry:GetSystem(systemName)
         warn("System", systemName, "is not registered!")
         return nil
     end
-    
+
     return systems[systemName]
 end
 
@@ -25,18 +34,27 @@ function CoreRegistry:Initialize()
     local initOrder = {
         "DataManager",
         "TileSystem",
-        "MembershipSystem",
         "EquipmentSystem",
+        "MembershipSystem",
         "ChallengeSystem",
-        "ProgressionSystem"
+        "ProgressionSystem",
+        "StaffSystem",
+        "RevenueSystem"
     }
-    
+
     for _, systemName in ipairs(initOrder) do
         local system = systems[systemName]
         if system and system.Initialize then
-            system:Initialize()
+            local success, err = pcall(function()
+                system:Initialize()
+            end)
+            if success then
+                print("[CoreRegistry] Initialized:", systemName)
+            else
+                warn("[CoreRegistry] Failed to initialize", systemName, ":", err)
+            end
         end
     end
 end
 
-return CoreRegistry 
+return CoreRegistry

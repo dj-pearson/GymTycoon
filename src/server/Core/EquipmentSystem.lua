@@ -270,6 +270,58 @@ function EquipmentSystem:GetEquipmentTemplate(equipmentType)
     return equipmentTemplates[equipmentType]
 end
 
+function EquipmentSystem:GetAllEquipment()
+    return equipmentData
+end
+
+function EquipmentSystem:GetEquipmentByType(equipmentType)
+    for _, equipment in pairs(equipmentData) do
+        if equipment.type == equipmentType then
+            return equipment
+        end
+    end
+    return nil
+end
+
+function EquipmentSystem:GetAvailableEquipment(preferredTypes)
+    local available = {}
+    for _, equipment in pairs(equipmentData) do
+        -- Check if equipment type is in preferred list
+        local isPreferred = false
+        if preferredTypes then
+            for _, pref in ipairs(preferredTypes) do
+                if equipment.type == pref then
+                    isPreferred = true
+                    break
+                end
+            end
+        else
+            isPreferred = true
+        end
+
+        -- Check if equipment is available (not full, in decent condition)
+        if isPreferred
+            and equipment.attributes.currentUsers < equipment.template.maxUsers
+            and equipment.attributes.durability >= 20
+            and equipment.attributes.cleanliness >= 20 then
+            table.insert(available, equipment)
+        end
+    end
+    return available
+end
+
+function EquipmentSystem:RemoveEquipment(equipmentId)
+    local equipment = equipmentData[equipmentId]
+    if not equipment then return false end
+
+    if equipment.model then
+        equipment.model:Destroy()
+    end
+
+    equipmentData[equipmentId] = nil
+    return true
+end
+
 function EquipmentSystem:GetSystem(systemName)
     local coreRegistry = require(script.Parent.CoreRegistry)
     return coreRegistry:GetSystem(systemName)
