@@ -180,6 +180,29 @@ function TileSystem:GetTileTemplate(tileType)
     return tileTemplates[tileType]
 end
 
+function TileSystem:GetAllTiles()
+    return tileData
+end
+
+function TileSystem:GetTileAtPosition(position, floor)
+    for _, tile in pairs(tileData) do
+        if tile.position.X == position.X
+            and tile.position.Z == position.Z
+            and tile.floor == floor then
+            return tile
+        end
+    end
+    return nil
+end
+
+function TileSystem:GetTileCount()
+    local count = 0
+    for _ in pairs(tileData) do
+        count = count + 1
+    end
+    return count
+end
+
 function TileSystem:GetSystem(systemName)
     local coreRegistry = require(script.Parent.CoreRegistry)
     return coreRegistry:GetSystem(systemName)

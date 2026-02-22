@@ -3,7 +3,6 @@ local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 
 local Constants = require(ReplicatedStorage.shared.Constants)
-local UIUtils = require(script.Parent.UIUtils)
 
 local StaffManagementUI = {}
 StaffManagementUI.__index = StaffManagementUI

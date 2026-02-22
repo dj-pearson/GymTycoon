@@ -169,4 +169,27 @@ Constants.PROGRESSION = {
     }
 }
 
+-- Experience Settings (used by ProgressionSystem and ChallengeSystem)
+Constants.EXPERIENCE = {
+    BASE_LEVEL_UP = 100,
+    LEVEL_MULTIPLIER = 1.5
+}
+
+-- Challenge Type Identifiers
+Constants.CHALLENGE_TYPES = {
+    DAILY = "DAILY",
+    WEEKLY = "WEEKLY",
+    ACHIEVEMENT = "ACHIEVEMENT"
+}
+
+-- Floor Settings
+Constants.MAX_FLOORS = 3
+
+-- Revenue Settings
+Constants.REVENUE = {
+    COLLECTION_INTERVAL = 120, -- collect membership fees every 2 minutes (game time)
+    SATISFACTION_BONUS = 0.5, -- up to 50% bonus revenue from high satisfaction
+    LOYALTY_BONUS = 0.25 -- up to 25% bonus from loyal members
+}
+
 return Constants 

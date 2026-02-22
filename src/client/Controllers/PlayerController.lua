@@ -9,7 +9,7 @@ local PlayerController = {}
 PlayerController.__index = PlayerController
 
 -- Private variables
-local remotes = {}
+local remotes = nil
 local selectedTile = nil
 local isPlacingTile = false
 local tilePreview = nil
@@ -22,30 +22,27 @@ function PlayerController.new()
 end
 
 function PlayerController:Initialize()
-    -- Get remote events
-    remotes = {
-        placeTile = ReplicatedStorage:WaitForChild("PlaceTile"),
-        placeEquipment = ReplicatedStorage:WaitForChild("PlaceEquipment"),
-        removeEquipment = ReplicatedStorage:WaitForChild("RemoveEquipment"),
-        useEquipment = ReplicatedStorage:WaitForChild("UseEquipment"),
-        cleanEquipment = ReplicatedStorage:WaitForChild("CleanEquipment"),
-        maintainEquipment = ReplicatedStorage:WaitForChild("MaintainEquipment")
-    }
-    
+    -- Get remote events from the RemoteEvents folder (created by server)
+    remotes = ReplicatedStorage:WaitForChild("RemoteEvents", 10)
+    if not remotes then
+        warn("PlayerController: RemoteEvents not found")
+        return
+    end
+
     -- Setup input handling
     self:SetupInputHandling()
-    
+
     -- Setup mouse tracking
     self:SetupMouseTracking()
-    
+
     print("PlayerController initialized")
 end
 
 function PlayerController:SetupInputHandling()
-    -- Tile placement
+    -- Tile placement and equipment interaction
     UserInputService.InputBegan:Connect(function(input, gameProcessed)
         if gameProcessed then return end
-        
+
         if input.UserInputType == Enum.UserInputType.MouseButton1 then
             if isPlacingTile then
                 self:AttemptPlaceTile()
@@ -55,14 +52,16 @@ function PlayerController:SetupInputHandling()
         elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
             self:CancelTilePlacement()
         end
-        
-        -- Equipment interaction
+
+        -- Equipment interaction keys
         if input.KeyCode == Enum.KeyCode.E then
             self:UseEquipment()
         elseif input.KeyCode == Enum.KeyCode.C then
             self:CleanEquipment()
         elseif input.KeyCode == Enum.KeyCode.M then
             self:MaintainEquipment()
+        elseif input.KeyCode == Enum.KeyCode.B then
+            -- Toggle build menu (handled by BuildMenuUI)
         end
     end)
 end
@@ -74,7 +73,7 @@ function PlayerController:SetupMouseTracking()
             if hit then
                 local position = self:RoundToGrid(hit.Position)
                 tilePreview:SetPrimaryPartCFrame(CFrame.new(position))
-                
+
                 -- Update preview color based on placement validity
                 local canPlace = self:CanPlaceTile(position)
                 tilePreview.PrimaryPart.Color = canPlace and Color3.fromRGB(0, 255, 0) or Color3.fromRGB(255, 0, 0)
@@ -103,26 +102,32 @@ function PlayerController:CanPlaceTile(position)
     -- Check if position is within floor bounds
     local floorBounds = Constants.FLOOR_BOUNDS[currentFloor]
     if not floorBounds then return false end
-    
+
     if position.X < floorBounds.min.X or position.X > floorBounds.max.X or
        position.Z < floorBounds.min.Z or position.Z > floorBounds.max.Z then
         return false
     end
-    
+
     -- Check if position is already occupied
-    local existingTile = workspace.Tiles:FindFirstChild(string.format("Tile_%d_%d_%d", position.X, position.Y, position.Z))
-    if existingTile then return false end
-    
+    local tilesFolder = workspace:FindFirstChild("Tiles")
+    if tilesFolder then
+        local existingTile = tilesFolder:FindFirstChild(
+            string.format("Tile_%d_%d_%d", position.X, position.Y, position.Z)
+        )
+        if existingTile then return false end
+    end
+
     return true
 end
 
 function PlayerController:AttemptPlaceTile()
     if not isPlacingTile or not tilePreview then return end
-    
+    if not remotes then return end
+
     local position = tilePreview.PrimaryPart.Position
     if not self:CanPlaceTile(position) then return end
-    
-    remotes.placeTile:FireServer(selectedTile, position, currentFloor)
+
+    remotes.PlaceTile:FireServer(selectedTile, position, currentFloor)
     self:CancelTilePlacement()
 end
 
@@ -130,10 +135,10 @@ function PlayerController:StartTilePlacement(tileType)
     if isPlacingTile then
         self:CancelTilePlacement()
     end
-    
+
     selectedTile = tileType
     isPlacingTile = true
-    
+
     -- Create preview model
     tilePreview = Instance.new("Model")
     local part = Instance.new("Part")
@@ -158,30 +163,49 @@ end
 function PlayerController:AttemptInteractWithEquipment()
     local hit = self:GetMouseHit()
     if not hit then return end
-    
-    local equipment = hit.Instance:FindFirstAncestorOfClass("Model")
-    if not equipment or not equipment:GetAttribute("EquipmentId") then return end
-    
-    selectedEquipment = equipment:GetAttribute("EquipmentId")
+
+    -- Walk up the hierarchy to find equipment model
+    local instance = hit.Instance
+    local equipment = instance:FindFirstAncestorOfClass("Model")
+    if not equipment then return end
+
+    -- Check if it's in the Equipment folder
+    local equipmentFolder = workspace:FindFirstChild("Equipment")
+    if not equipmentFolder then return end
+    if not equipment:IsDescendantOf(equipmentFolder) then return end
+
+    -- Extract equipment ID from name (format: "TYPE_ID")
+    local parts = string.split(equipment.Name, "_")
+    if #parts >= 2 then
+        selectedEquipment = tonumber(parts[#parts])
+    end
 end
 
 function PlayerController:UseEquipment()
-    if not selectedEquipment then return end
-    remotes.useEquipment:FireServer(selectedEquipment)
+    if not selectedEquipment or not remotes then return end
+    remotes.UseEquipment:FireServer(selectedEquipment)
 end
 
 function PlayerController:CleanEquipment()
-    if not selectedEquipment then return end
-    remotes.cleanEquipment:FireServer(selectedEquipment)
+    if not selectedEquipment or not remotes then return end
+    remotes.CleanEquipment:FireServer(selectedEquipment)
 end
 
 function PlayerController:MaintainEquipment()
-    if not selectedEquipment then return end
-    remotes.maintainEquipment:FireServer(selectedEquipment)
+    if not selectedEquipment or not remotes then return end
+    remotes.MaintainEquipment:FireServer(selectedEquipment)
 end
 
 function PlayerController:SetCurrentFloor(floor)
     currentFloor = floor
+end
+
+function PlayerController:GetCurrentFloor()
+    return currentFloor
+end
+
+function PlayerController:IsPlacingTile()
+    return isPlacingTile
 end
 
 function PlayerController:Cleanup()
@@ -189,4 +213,4 @@ function PlayerController:Cleanup()
     selectedEquipment = nil
 end
 
-return PlayerController 
+return PlayerController

@@ -2,34 +2,17 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 local LocalPlayer = Players.LocalPlayer
 
--- Create UI folder
+-- Create UI ScreenGui
 local ui = Instance.new("ScreenGui")
 ui.Name = "UI"
 ui.ResetOnSpawn = false
 ui.Parent = LocalPlayer:WaitForChild("PlayerGui")
 
--- Create RemoteEvents folder
-local remotes = Instance.new("Folder")
-remotes.Name = "RemoteEvents"
-remotes.Parent = ReplicatedStorage
-
--- Create remote events
-local remoteEvents = {
-    "PlaceTile",
-    "CleanEquipment",
-    "MaintainEquipment",
-    "UseEquipment",
-    "StopUsingEquipment",
-    "UpdateChallengeProgress",
-    "UnlockFloor",
-    "UpdateMoney",
-    "UpdateLevel"
-}
-
-for _, eventName in ipairs(remoteEvents) do
-    local event = Instance.new("RemoteEvent")
-    event.Name = eventName
-    event.Parent = remotes
+-- Wait for server to create RemoteEvents (server owns remote creation)
+local remotes = ReplicatedStorage:WaitForChild("RemoteEvents", 10)
+if not remotes then
+    warn("RemoteEvents folder not found - server may not be running")
+    return
 end
 
 -- Load shared modules
@@ -40,17 +23,25 @@ local UIController = require(script.Parent.Controllers.UIController)
 local PlayerController = require(script.Parent.Controllers.PlayerController)
 local CameraController = require(script.Parent.Controllers.CameraController)
 
+-- Load UI modules
+local BuildMenuUI = require(script.Parent.UI.BuildMenuUI)
+
 -- Initialize controllers
 local uiController = UIController.new()
 local playerController = PlayerController.new()
 local cameraController = CameraController.new()
+local buildMenuUI = BuildMenuUI.new()
 
 uiController:Initialize()
 playerController:Initialize()
 cameraController:Initialize()
+buildMenuUI:Initialize(playerController)
 
--- Connect remote events
-remotes.PlaceTile.OnClientEvent:Connect(function(success, message)
+-- =============================================
+-- REMOTE EVENT HANDLERS (client-side responses)
+-- =============================================
+
+remotes:WaitForChild("PlaceTile").OnClientEvent:Connect(function(success, message)
     if success then
         uiController:ShowNotification("Success", "Tile placed successfully!")
     else
@@ -58,7 +49,15 @@ remotes.PlaceTile.OnClientEvent:Connect(function(success, message)
     end
 end)
 
-remotes.CleanEquipment.OnClientEvent:Connect(function(success, message)
+remotes:WaitForChild("PlaceEquipment").OnClientEvent:Connect(function(success, message)
+    if success then
+        uiController:ShowNotification("Success", "Equipment placed!")
+    else
+        uiController:ShowNotification("Error", message)
+    end
+end)
+
+remotes:WaitForChild("CleanEquipment").OnClientEvent:Connect(function(success, message)
     if success then
         uiController:ShowNotification("Success", "Equipment cleaned!")
     else
@@ -66,7 +65,7 @@ remotes.CleanEquipment.OnClientEvent:Connect(function(success, message)
     end
 end)
 
-remotes.MaintainEquipment.OnClientEvent:Connect(function(success, message)
+remotes:WaitForChild("MaintainEquipment").OnClientEvent:Connect(function(success, message)
     if success then
         uiController:ShowNotification("Success", "Equipment maintained!")
     else
@@ -74,7 +73,7 @@ remotes.MaintainEquipment.OnClientEvent:Connect(function(success, message)
     end
 end)
 
-remotes.UseEquipment.OnClientEvent:Connect(function(success, message)
+remotes:WaitForChild("UseEquipment").OnClientEvent:Connect(function(success, message)
     if success then
         uiController:ShowNotification("Success", "Using equipment!")
     else
@@ -82,26 +81,21 @@ remotes.UseEquipment.OnClientEvent:Connect(function(success, message)
     end
 end)
 
-remotes.UpdateChallengeProgress.OnClientEvent:Connect(function(challengeType, progress)
+remotes:WaitForChild("UpdateChallengeProgress").OnClientEvent:Connect(function(challengeType, progress)
     uiController:UpdateChallengeProgress(challengeType, progress)
 end)
 
-remotes.UnlockFloor.OnClientEvent:Connect(function(floor)
+remotes:WaitForChild("UnlockFloor").OnClientEvent:Connect(function(floor)
     uiController:ShowFloorUnlocked(floor)
     cameraController:SwitchFloor(floor)
 end)
 
-remotes.UpdateMoney.OnClientEvent:Connect(function(amount)
+remotes:WaitForChild("UpdateMoney").OnClientEvent:Connect(function(amount)
     uiController:UpdateMoney(amount)
 end)
 
-remotes.UpdateLevel.OnClientEvent:Connect(function(level)
+remotes:WaitForChild("UpdateLevel").OnClientEvent:Connect(function(level)
     uiController:UpdateLevel(level)
-end)
-
--- Connect camera and player controllers
-cameraController.SwitchFloor:Connect(function(floor)
-    playerController:SetCurrentFloor(floor)
 end)
 
 -- Cleanup on player leaving
@@ -113,4 +107,4 @@ LocalPlayer.AncestryChanged:Connect(function(_, parent)
     end
 end)
 
-print("Client initialized") 
+print("Client initialized")
